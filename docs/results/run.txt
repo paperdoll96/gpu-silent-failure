@@ -1,0 +1,48 @@
+##### 실험 1. /healthz 만 보는 liveness probe (감시기는 기록만 한다)
+
+== 고장 전
+worker-naive-d69665fb5-vz5jt   Running   true   0
+{"ok": 20, "fail": 0, "last_ok": 1798620335.8697047, "last_error": "", "broken": false}
+
+== GPU 오류를 낸다 (SIGUSR1 → 잘못된 주소에 쓰는 커널)
+
+== 60초 뒤
+worker-naive-d69665fb5-vz5jt   Running   true   0
+/healthz → 200 ok
+{"ok": 21, "fail": 120, "last_ok": 1798620336.3707137, "last_error": "cudaErrorIllegalAddress: an illegal memory access was encountered", "broken": true}
+
+== 감시기가 커널 로그에서 본 것
+커널 로그: NVRM: Xid (PCI:0000:17:00): 31, pid=2292219, name=python3, channel 0x0000000e, intr 00000000. MMU Fault: ENGINE GRAPHICS GPC4 GPCCLIENT_T1_0 faulted @ 0x0_00000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_WRITE
+Xid 31 pid=2292219 → 파드 lab/worker-naive-d69665fb5-vz5jt
+
+##### 실험 2. 마지막 추론 성공 시각을 보는 liveness probe
+
+== 고장 전
+worker-heartbeat-664c8979cf-r274l   Running   true   0
+{"ok": 25, "fail": 0, "last_ok": 1798620410.4957175, "last_error": "", "broken": false}
+
+== GPU 오류를 낸다
+오류부터 컨테이너 재시작까지 19.2초
+
+== 재시작 뒤
+worker-heartbeat-664c8979cf-r274l   Running   true   1
+{"ok": 30, "fail": 0, "last_ok": 1798620445.137572, "last_error": "", "broken": false}
+
+##### 실험 3. 감시기가 Xid 를 보고 파드를 지운다 (probe 는 /healthz 그대로)
+
+== 고장 전
+worker-naive-d69665fb5-qmjpt   Running   true   0
+{"ok": 19, "fail": 0, "last_ok": 1798620457.881327, "last_error": "", "broken": false}
+
+== GPU 오류를 낸다
+오류부터 파드 삭제 요청까지 0.9초
+오류부터 새 파드 Ready 까지 2.9초
+
+== 새 파드
+worker-naive-d69665fb5-95bwb   Running   true   0
+{"ok": 18, "fail": 0, "last_ok": 1798620469.1707442, "last_error": "", "broken": false}
+
+== 감시기 로그
+커널 로그: NVRM: Xid (PCI:0000:17:00): 31, pid=2298374, name=python3, channel 0x0000000e, intr 00000000. MMU Fault: ENGINE GRAPHICS GPC4 GPCCLIENT_T1_0 faulted @ 0x0_00000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_WRITE
+Xid 31 pid=2298374 → 파드 lab/worker-naive-d69665fb5-qmjpt
+pod "worker-naive-d69665fb5-qmjpt" deleted from lab namespace

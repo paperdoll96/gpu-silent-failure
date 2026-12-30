@@ -1,0 +1,27 @@
+# 고친 구성: 마지막으로 추론에 성공한 시각이 10초보다 오래됐으면 죽은 것으로 본다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-heartbeat
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker-heartbeat } }
+  template:
+    metadata: { labels: { app: worker-heartbeat } }
+    spec:
+      terminationGracePeriodSeconds: 2
+      resourceClaims: [{ name: gpu, resourceClaimName: gpu }]
+      containers:
+        - name: worker
+          image: cupy/cupy:v13.4.1
+          command: ["python3", "-u", "/app/worker.py"]
+          resources: { claims: [{ name: gpu }] }
+          livenessProbe:
+            exec: { command: ["sh", "/app/heartbeat-check.sh"] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          volumeMounts: [{ name: app, mountPath: /app }]
+      volumes:
+        - name: app
+          configMap: { name: worker-app, defaultMode: 0555 }

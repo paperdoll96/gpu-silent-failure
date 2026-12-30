@@ -1,0 +1,42 @@
+# 노드마다 하나씩 떠서 커널 로그의 Xid 를 읽는다.
+# 호스트의 /proc 과 /dev/kmsg 를 봐야 해서 hostPID 와 privileged 가 필요하다.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: xid-watcher }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: xid-watcher }
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: xid-watcher }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: xid-watcher }
+subjects: [{ kind: ServiceAccount, name: xid-watcher, namespace: lab }]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: xid-watcher }
+spec:
+  selector: { matchLabels: { app: xid-watcher } }
+  template:
+    metadata: { labels: { app: xid-watcher } }
+    spec:
+      serviceAccountName: xid-watcher
+      hostPID: true
+      terminationGracePeriodSeconds: 2
+      tolerations: [{ operator: Exists }]
+      containers:
+        - name: watcher
+          image: alpine/k8s:1.35.0
+          command: ["bash", "/watcher/xid-watch.sh"]
+          env: [{ name: ACTION, value: log }]
+          securityContext: { privileged: true }
+          volumeMounts: [{ name: watcher, mountPath: /watcher }]
+      volumes:
+        - name: watcher
+          configMap: { name: xid-watcher }

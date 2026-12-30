@@ -1,0 +1,26 @@
+# 흔한 구성: 프로세스가 HTTP 에 답하기만 하면 살아 있다고 본다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-naive
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker-naive } }
+  template:
+    metadata: { labels: { app: worker-naive } }
+    spec:
+      terminationGracePeriodSeconds: 2
+      resourceClaims: [{ name: gpu, resourceClaimName: gpu }]
+      containers:
+        - name: worker
+          image: cupy/cupy:v13.4.1
+          command: ["python3", "-u", "/app/worker.py"]
+          resources: { claims: [{ name: gpu }] }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 2
+          volumeMounts: [{ name: app, mountPath: /app }]
+      volumes:
+        - name: app
+          configMap: { name: worker-app, defaultMode: 0555 }

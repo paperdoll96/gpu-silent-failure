@@ -1,0 +1,9 @@
+# 워커들이 함께 쓰는 GPU 한 장. NVIDIA DRA 드라이버가 깔린 클러스터 기준이다.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaim
+metadata: { name: gpu }
+spec:
+  devices:
+    requests:
+      - name: gpu
+        exactly: { deviceClassName: gpu.nvidia.com }
