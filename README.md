@@ -26,6 +26,22 @@ cudaErrorIllegalAddress: an illegal memory access was encountered
 NVRM: Xid (PCI:0000:17:00): 31, pid=2255187, name=python3, ... MMU Fault: ... FAULT_PDE ACCESS_TYPE_VIRT_WRITE
 ```
 
+## 한눈에 보기
+
+```mermaid
+flowchart TB
+  W["워커 프로세스<br/>CUDA 컨텍스트가 망가짐"] -- "Xid 31, pid" --> K["커널 로그 /dev/kmsg"]
+  W -- "추론 실패, heartbeat 파일이 멈춤" --> H["heartbeat 파일"]
+  subgraph M1["방법 1. probe"]
+    P["kubelet liveness probe<br/>마지막 성공이 10초 넘었는가"] --> R1["컨테이너 재시작<br/>약 19초"]
+  end
+  subgraph M2["방법 2. 감시기 (노드마다 하나)"]
+    X1["Xid 줄에서 pid 를 꺼냄"] --> X2["/proc/pid/cgroup 에서<br/>파드 UID 를 꺼냄"] --> X3["그 파드를 삭제"] --> R2["새 파드 Ready<br/>약 3초"]
+  end
+  H --> P
+  K --> X1
+```
+
 ## 어떻게 오류를 냈는가
 
 워커(`app/worker.py`)는 0.5초마다 GPU에서 행렬 곱을 한 번 하고, 성공하면 heartbeat 파일에 시각을 적습니다. `SIGUSR1`을 받으면 매핑되지 않은 주소에 쓰는 CUDA 커널을 한 번 실행합니다. 그 뒤로 이 프로세스의 CUDA 컨텍스트는 못 쓰게 되고, 프로세스를 다시 띄워야 돌아옵니다.
